@@ -1,17 +1,17 @@
-.. my_package documentation master file, created by
+.. xrossfit documentation master file, created by
    sphinx-quickstart on Tue Mar 22 13:13:41 2022.
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to my_package's documentation!
-======================================
+Welcome to xrossfit's documentation!
+====================================
 
 .. toctree::
    :maxdepth: 2
    :caption: Contents:
 
 
-Here is where you can write the documentation for your package. 
+The xrossfit package provides utilities for jointly fitting photometric and spectroscopic observations.
 
 
 Usage
@@ -22,7 +22,11 @@ Usage
 Installation
 ------------
 
-To use `my_package` you need to install X, Y and Z. 
+Install the package from the repository root:
+
+.. code-block:: bash
+
+   pip install -e .
 
 
 .. _code:
@@ -64,4 +68,4 @@ Indices and tables
  The following will add the signature of the individual functions and pull
  their docstrings.
 
-.. automodapi:: my_package.example
+.. automodapi:: xrossfit.example

@@ -1,11 +1,11 @@
 import pytest
 
-from my_package.example import add_one
+from xrossfit.example import add_one
 
 
 def test_type():
     """
-    Test addition with float, int and strung.
+    Test addition with float, int and string.
     """
     assert add_one(1) == 2
     assert add_one(1.1) == 2.1

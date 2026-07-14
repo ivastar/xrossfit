@@ -17,9 +17,9 @@
 
 # -- Project information -----------------------------------------------------
 
-project = 'my_package'
-copyright = '2026, Author Name'
-author = 'Author Name'
+project = 'xrossfit'
+copyright = '2026, Iva Momcheva'
+author = 'Iva Momcheva'
 
 
 # -- General configuration ---------------------------------------------------

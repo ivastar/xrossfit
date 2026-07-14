@@ -1,7 +1,7 @@
 [project]
-name = "my_package"
-authors = [{name = "Example Author", email = "author@mpia.de"}]
-description = "An example package"
+name = "xrossfit"
+authors = [{name = "Xrossfit Maintainers"}]
+description = "Joint fitting utilities for photometry and spectroscopy of astronomical sources."
 readme = "README.md"
 license = { file = 'LICENSE' }
 classifiers = [
@@ -31,9 +31,9 @@ test = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/mpi-astronomy"
-"Bug Tracker" = "https://github.com/mpi-astronomy/CHANGEME/issues"
-"Source Code" = "https://github.com/mpi-astronomy/CHANGEME"
+"Homepage" = "https://github.com/ivastar/xrossfit"
+"Bug Tracker" = "https://github.com/ivastar/xrossfit/issues"
+"Source Code" = "https://github.com/ivastar/xrossfit"
 
 [build-system]
 requires = [
@@ -44,7 +44,7 @@ requires = [
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]
-write_to = "src/my_package/_version.py"
+write_to = "src/xrossfit/_version.py"
 
 [tool.setuptools.packages.find]
 where = ["src"]

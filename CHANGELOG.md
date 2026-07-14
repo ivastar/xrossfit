@@ -30,5 +30,5 @@ All notable changes to this project will be documented in this file.
 - Core functionality
 - Documentation
 
-[Unreleased]: https://github.com/yourusername/mpia-python-template/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/yourusername/mpia-python-template/releases/tag/v0.1.0
+[Unreleased]: https://github.com/momcheva/xrossfit/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/momcheva/xrossfit/releases/tag/v0.1.0

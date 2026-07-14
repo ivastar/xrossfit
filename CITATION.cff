@@ -1,16 +1,16 @@
 cff-version: 1.2.0
-title: my_package
+title: xrossfit
 message: If you use this software, please cite as below.
-date-released: 2022-03-29
-url: 'https://github.com/mpi-astronomy/mpia-python-template'
+date-released: 2026-07-14
+url: 'https://github.com/ivastar/xrossfit'
 version: 0.0.1
 type: software
 authors:
-  - family-names: Name
-    given-names: Author
-    email: author.name@email.com
+  - family-names: Momcheva
+    given-names: Iva
+    email: ivelina.momcheva@gmail.com
     affiliation: MPIA
-    orcid: 'https://orcid.org/0000-0003-1665-2073'
+
 
 # For citing software, see:
 
