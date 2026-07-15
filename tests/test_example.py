@@ -1,26 +1,13 @@
-import os
-
 import pytest
 import numpy as np
 
-from xrossfit.data_models import JointFitInput, PhotometryData, SpectrumData
+from astropy.table import Table
+
+from conftest import requires_eazy_data
+from xrossfit.data_models import JointFitInput, PhotometryData, SpectrumData, spectrum_from_euclid_fits
 from xrossfit.filters import FilterSet
 from xrossfit.fitter import JointFitConfig, JointTemplateFitter
 from xrossfit.templates import TemplateComponent, TemplateLibrary
-
-
-def _eazy_data_available() -> bool:
-    try:
-        import eazy.utils as eazy_utils
-    except ImportError:
-        return False
-    return os.path.exists(os.path.join(eazy_utils.DATA_PATH, "filters", "FILTER.RES.latest"))
-
-
-requires_eazy_data = pytest.mark.skipif(
-    not _eazy_data_available(),
-    reason="eazy-photoz filters/templates not fetched; run eazy.fetch_eazy_photoz() to enable",
-)
 
 
 def test_photometry_validation():
@@ -31,6 +18,61 @@ def test_photometry_validation():
 def test_spectrum_validation():
     with pytest.raises(ValueError):
         SpectrumData(wavelength=[1.0, 2.0], flux=[1.0], error=[1.0], mask=[True])
+
+
+def test_spectrum_rejects_negative_morphological_sigma():
+    with pytest.raises(ValueError):
+        SpectrumData(
+            wavelength=[1.0, 2.0],
+            flux=[1.0, 1.0],
+            error=[1.0, 1.0],
+            mask=[True, True],
+            morphological_sigma_pix=-1.0,
+        )
+
+
+def test_spectrum_from_euclid_fits_mask_convention():
+    # MASK follows Euclid's MSK_FLAG_* bitmask: 0 = MSK_FLAG_GOOD (no flags
+    # set), any nonzero bit flags a problem. VAR<=0 is separately unusable.
+    table = Table(
+        {
+            "WAVELENGTH": [10000.0, 10010.0, 10020.0, 10030.0],
+            "SIGNAL": [1.0, 2.0, 3.0, 4.0],
+            "MASK": [0, 1, 0, 64],
+            "QUALITY": [0.9, 0.1, 0.95, 0.5],
+            "VAR": [0.01, 0.02, 0.0, 0.03],
+            "NDITH": [4, 4, 0, 4],
+        }
+    )
+
+    spectrum = spectrum_from_euclid_fits(table)
+
+    np.testing.assert_array_equal(spectrum.mask, [True, False, False, False])
+    assert np.isfinite(spectrum.error[0])
+    assert spectrum.error[0] == pytest.approx(np.sqrt(0.01))
+    assert np.isinf(spectrum.error[2])  # VAR<=0 pixel gets error=inf, not error=0
+
+
+def test_spectrum_from_euclid_fits_applies_fscale():
+    # FSCALE (from the FITS header, e.g. 1e-16) must be read per-file and
+    # applied, not hardcoded, since it isn't guaranteed constant across
+    # different SIR products.
+    table = Table({"WAVELENGTH": [10000.0], "SIGNAL": [2.0], "MASK": [0], "QUALITY": [1.0], "VAR": [4.0], "NDITH": [4]})
+    table.meta["FSCALE"] = 1e-16
+
+    spectrum = spectrum_from_euclid_fits(table)
+
+    assert spectrum.flux[0] == pytest.approx(2.0 * 1e-16)
+    assert spectrum.error[0] == pytest.approx(np.sqrt(4.0) * 1e-16)
+
+
+def test_spectrum_from_euclid_fits_defaults_fscale_to_one_when_absent():
+    table = Table({"WAVELENGTH": [10000.0], "SIGNAL": [2.0], "MASK": [0], "QUALITY": [1.0], "VAR": [4.0], "NDITH": [4]})
+
+    spectrum = spectrum_from_euclid_fits(table)
+
+    assert spectrum.flux[0] == pytest.approx(2.0)
+    assert spectrum.error[0] == pytest.approx(2.0)
 
 
 def test_joint_fitter_recovers_zbest():

@@ -45,6 +45,15 @@ class SpectrumData:
     error: np.ndarray
     mask: np.ndarray
     contamination_weight: np.ndarray | None = None
+    morphological_sigma_pix: float | None = None
+    """Along-dispersion source size (pixels), e.g. the source's semi-minor
+    axis when the dispersion direction is aligned with it. For slitless
+    spectroscopy this — not a slit width — sets the spectral LSF; the
+    projector converts it to wavelength units using this spectrum's own
+    pixel scale and combines it in quadrature with the instrumental term.
+    Left as a plain scalar so no survey-specific shape parameters (SExtractor
+    field names, position angles, etc.) need to be known by this package.
+    """
 
     def __post_init__(self):
         wavelength = np.asarray(self.wavelength, dtype=float)
@@ -58,6 +67,8 @@ class SpectrumData:
             raise ValueError("wavelength, flux, error, and mask must have the same length")
         if np.any(error <= 0):
             raise ValueError("spectral errors must be positive")
+        if self.morphological_sigma_pix is not None and self.morphological_sigma_pix < 0:
+            raise ValueError("morphological_sigma_pix must be non-negative")
 
         if self.contamination_weight is None:
             contamination_weight = np.ones_like(flux)
@@ -84,30 +95,45 @@ class JointFitInput:
 
 
 def spectrum_from_euclid_fits(table):
-    """Convert Euclid grism FITS table to SpectrumData.
-    
+    """Convert an Euclid SIR 1D combined-spectrum FITS table to SpectrumData.
+
     Expects a table with columns: WAVELENGTH, SIGNAL, MASK, QUALITY, VAR, NDITH
-    (e.g., from astropy.table.Table.read('...SPECTRA_RGS-sedm.fits'))
-    
+    (e.g., from ``astropy.table.Table.read(path, hdu=...)`` on a
+    ``EUC_SIR_W-COMBSPEC_*`` file's ``<n>_COMBINED1D_SIGNAL`` extension).
+
     Parameters
     ----------
     table : astropy.table.Table
         FITS table with spectral data.
-    
+
     Returns
     -------
     SpectrumData
-        Validated spectrum object with wavelength in Å, flux as SIGNAL,
-        error from sqrt(VAR), mask from MASK > 0, and QUALITY as contamination_weight.
+        Validated spectrum object, with ``flux``/``error`` scaled by the
+        table's own ``FSCALE`` header keyword (e.g. ``1e-16``) into absolute
+        CGS units (erg/s/cm2/Angstrom) — not left in the file's scaled
+        convention, since ``FSCALE`` isn't guaranteed to be the same for
+        every SIR product. ``MASK`` is Euclid's bitmask (``MSK_FLAG_GOOD =
+        0``; any nonzero bit — ``MSK_FLAG_NOT_USE=1``, ``LOW_SNR=2``,
+        ``EXT_PRB=4``, ``HIGH=8``, ``LOW=16``, ``REL_FLUX=32``,
+        ``ABS_FLUX=64`` — flags a problem), so a pixel is valid only when
+        ``MASK == 0`` *and* ``VAR > 0``. Pixels with ``VAR <= 0`` get
+        ``error = inf`` (satisfying ``SpectrumData``'s ``error > 0``
+        requirement while carrying zero weight) and are masked out, since
+        their variance can't be used directly. ``QUALITY`` becomes
+        ``contamination_weight``.
     """
+    fscale = float(table.meta.get("FSCALE", 1.0))
+
     wavelength = np.asarray(table["WAVELENGTH"], dtype=float)
-    flux = np.asarray(table["SIGNAL"], dtype=float)
-    var = np.asarray(table["VAR"], dtype=float)
-    error = np.sqrt(np.maximum(var, 0.0))  # Avoid negative variance edge cases
+    flux = np.asarray(table["SIGNAL"], dtype=float) * fscale
+    var = np.asarray(table["VAR"], dtype=float) * fscale**2
+    var_valid = var > 0
+    error = np.where(var_valid, np.sqrt(np.where(var_valid, var, 1.0)), np.inf)
     mask_raw = np.asarray(table["MASK"], dtype=int)
-    mask = mask_raw > 0  # MASK > 0 indicates valid data
+    mask = (mask_raw == 0) & var_valid  # MSK_FLAG_GOOD (no bits set) and usable variance
     quality = np.asarray(table["QUALITY"], dtype=float)
-    
+
     return SpectrumData(
         wavelength=wavelength,
         flux=flux,

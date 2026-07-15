@@ -9,6 +9,18 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
 - Template basis loaded from eazy-py's basis sets (e.g. `fsps_full/tweak_fsps_QSF_12_v3`),
   with photometry projected through real filter transmission curves (`eazy.filters`)
   rather than reinvented filter/template machinery.
+- Spectral templates convolved to instrument resolution (Gaussian LSF set by
+  `JointFitConfig.resolution_R`/`velocity_fwhm`) before resampling onto the
+  observed grid, following the pattern in msaexp's `smooth_template_disp` —
+  reimplemented in plain numpy since msaexp itself pulls in a numba pin
+  incompatible with current Python and isn't a runtime dependency here.
+- For slitless spectroscopy the LSF isn't set by a slit — it's the source's
+  own spatial profile projected onto the dispersion axis. `SpectrumData.morphological_sigma_pix`
+  carries that per-source width (in pixels; the caller derives it from
+  whatever morphology catalog is at hand — e.g. a SExtractor-style semi-minor
+  axis when the dispersion direction is aligned with it) and is combined in
+  quadrature with the instrumental term. No survey-specific shape parameters
+  are known to this package.
 - Grizli-like fit output keys (`zbest`, `zgrid`, `chibest`, `coeffs`, `chi2`).
 
 ## Installation
@@ -50,6 +62,19 @@ filters = FilterSet.from_names(["Euclid_NISP.Y", "Euclid_NISP.J", "Euclid_NISP.H
 
 then instantiate `JointTemplateFitter` with your own `PhotometryData` and
 `SpectrumData` (see `spectrum_from_euclid_fits` for loading Euclid grism spectra).
+Pass the grism's resolving power explicitly rather than relying on the default:
+
+```python
+from xrossfit import JointFitConfig, JointTemplateFitter
+
+config = JointFitConfig(zgrid=..., resolution_R=450.0)  # override for your grism/band
+fitter = JointTemplateFitter(config)
+```
+
+See [`docs/notebooks/forward_model_templates.ipynb`](docs/notebooks/forward_model_templates.ipynb)
+for a worked, executed example of forward-modeling eazy templates through
+Euclid photometry and a resolution-convolved spectrum using the real
+`PhotometryProjector`/`SpectrumProjector` code paths.
 
 ## Development
 

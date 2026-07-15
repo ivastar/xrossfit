@@ -11,10 +11,20 @@ from .templates import TemplateLibrary
 
 @dataclass(frozen=True)
 class JointFitConfig:
+    """
+    ``resolution_R``/``velocity_fwhm`` are passed straight to `SpectrumProjector`.
+    The default ``resolution_R=450`` is only a rough mid-band placeholder for
+    Euclid's NISP red grism (nominal R~380-450, degrading to ~250 at the band
+    edges, and slitless resolution also depends on source morphology) —
+    override it with the real value for the grism/wavelength range in use.
+    """
+
     zgrid: np.ndarray
     w_spec: float = 1.0
     polynomial_order: int = 0
     non_negative_templates: bool = True
+    resolution_R: float = 450.0
+    velocity_fwhm: float = 100.0
 
 
 class JointTemplateFitter:
@@ -30,9 +40,14 @@ class JointTemplateFitter:
             w_spec=float(config.w_spec),
             polynomial_order=int(config.polynomial_order),
             non_negative_templates=bool(config.non_negative_templates),
+            resolution_R=float(config.resolution_R),
+            velocity_fwhm=float(config.velocity_fwhm),
         )
         self.phot_projector = PhotometryProjector()
-        self.spec_projector = SpectrumProjector()
+        self.spec_projector = SpectrumProjector(
+            resolution_R=self.config.resolution_R,
+            velocity_fwhm=self.config.velocity_fwhm,
+        )
 
     def fit(self, data: JointFitInput, templates: TemplateLibrary, filters: FilterSet) -> JointFitResult:
         if len(filters) != len(data.photometry.flux):
@@ -50,7 +65,9 @@ class JointTemplateFitter:
 
         for i, z in enumerate(zgrid):
             phot_model_comp = self.phot_projector.project(templates, z, filters)
-            spec_model_comp = self.spec_projector.project(templates, z, data.spectrum.wavelength)
+            spec_model_comp = self.spec_projector.project(
+                templates, z, data.spectrum.wavelength, morphological_sigma_pix=data.spectrum.morphological_sigma_pix
+            )
             poly_comp = self.spec_projector.polynomial_basis(data.spectrum.wavelength, self.config.polynomial_order)
 
             n_temp = templates.n_components
