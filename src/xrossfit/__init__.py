@@ -1,4 +1,5 @@
 from . import _version
+from .calibration import SpectrumScaleResult, scale_spectrum_to_photometry
 from .data_models import JointFitInput, PhotometryData, SpectrumData, spectrum_from_euclid_fits
 from .filters import FilterSet
 from .fitter import JointFitConfig, JointTemplateFitter
@@ -20,8 +21,10 @@ __all__ = [
     "JointFitResult",
     "JointTemplateFitter",
     "PhotometryData",
+    "scale_spectrum_to_photometry",
     "SpectrumData",
     "spectrum_from_euclid_fits",
+    "SpectrumScaleResult",
     "TemplateComponent",
     "TemplateLibrary",
 ]

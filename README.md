@@ -22,6 +22,16 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
   quadrature with the instrumental term. No survey-specific shape parameters
   are known to this package.
 - Grizli-like fit output keys (`zbest`, `zgrid`, `chibest`, `coeffs`, `chi2`).
+- `scale_spectrum_to_photometry` calibrates a spectrum's flux normalization onto
+  photometry before fitting — real slitless-extracted spectra are commonly on a
+  different absolute flux scale than broadband photometry. Follows the shape of
+  grizli's `GroupFitter.scale_to_photometry` (fit a continuum, integrate it
+  through filters that overlap the spectrum, solve for a wavelength-dependent
+  scale), but solved as a plain weighted linear least squares rather than a
+  nonlinear optimizer, and — since Euclid's ~6000 Å RGS window is comparable in
+  width to a single NISP filter rather than much wider, as grizli assumes for
+  JWST PRISM — extrapolates the continuum across each filter's full width
+  instead of requiring near-total containment.
 
 ## Installation
 
@@ -69,6 +79,15 @@ from xrossfit import JointFitConfig, JointTemplateFitter
 
 config = JointFitConfig(zgrid=..., resolution_R=450.0)  # override for your grism/band
 fitter = JointTemplateFitter(config)
+```
+
+To calibrate a spectrum's flux scale onto photometry before fitting:
+
+```python
+from xrossfit import scale_spectrum_to_photometry
+
+result = scale_spectrum_to_photometry(spectrum, photometry, filters)
+calibrated_spectrum = result.spectrum  # use this in JointFitInput instead of the raw spectrum
 ```
 
 See [`docs/notebooks/forward_model_templates.ipynb`](docs/notebooks/forward_model_templates.ipynb)
