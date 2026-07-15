@@ -1,0 +1,29 @@
+[workspace]
+name = "xrossfit"
+channels = ["conda-forge"]
+platforms = ["osx-64", "osx-arm64", "linux-64"]
+
+[dependencies]
+python = "3.12.*"
+pip = "*"
+astropy = ">=8.0.1,<9"
+
+[pypi-dependencies]
+xrossfit = { path = ".", editable = true }
+pytest = "*"
+pytest-cov = "*"
+pytest-doctestplus = "*"
+ruff = "*"
+flake8 = "*"
+flake8-pyproject = "*"
+sphinx = "*"
+sphinx-automodapi = "*"
+numpydoc = "*"
+eazy = ">=0.8.6, <0.9"
+
+[tasks]
+test = "pytest tests"
+lint = "ruff check ."
+format-check = "ruff format --check ."
+docs = "make -C docs html"
+fetch-eazy-data = "python -c 'import eazy; eazy.fetch_eazy_photoz()'"

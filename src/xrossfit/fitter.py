@@ -1,0 +1,142 @@
+from dataclasses import dataclass
+
+import numpy as np
+
+from .data_models import JointFitInput
+from .filters import FilterSet
+from .projectors import PhotometryProjector, SpectrumProjector
+from .results import JointFitResult
+from .templates import TemplateLibrary
+
+
+@dataclass(frozen=True)
+class JointFitConfig:
+    zgrid: np.ndarray
+    w_spec: float = 1.0
+    polynomial_order: int = 0
+    non_negative_templates: bool = True
+
+
+class JointTemplateFitter:
+    """Grid-search joint fitter for photometry and 1D spectrum data."""
+
+    def __init__(self, config: JointFitConfig):
+        zgrid = np.asarray(config.zgrid, dtype=float)
+        if zgrid.ndim != 1 or len(zgrid) == 0:
+            raise ValueError("zgrid must be a non-empty 1D array")
+
+        self.config = JointFitConfig(
+            zgrid=zgrid,
+            w_spec=float(config.w_spec),
+            polynomial_order=int(config.polynomial_order),
+            non_negative_templates=bool(config.non_negative_templates),
+        )
+        self.phot_projector = PhotometryProjector()
+        self.spec_projector = SpectrumProjector()
+
+    def fit(self, data: JointFitInput, templates: TemplateLibrary, filters: FilterSet) -> JointFitResult:
+        if len(filters) != len(data.photometry.flux):
+            raise ValueError("filters length must match photometric points")
+
+        zgrid = self.config.zgrid
+        chi2_total = np.zeros_like(zgrid)
+        chi2_phot = np.zeros_like(zgrid)
+        chi2_spec = np.zeros_like(zgrid)
+        coeff_grid = np.zeros((len(zgrid), templates.n_components), dtype=float)
+        nuisance_grid = np.zeros((len(zgrid), self.config.polynomial_order + 1), dtype=float)
+
+        valid = data.spectrum.mask
+        err_spec = data.spectrum.error * np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-12))
+
+        for i, z in enumerate(zgrid):
+            phot_model_comp = self.phot_projector.project(templates, z, filters)
+            spec_model_comp = self.spec_projector.project(templates, z, data.spectrum.wavelength)
+            poly_comp = self.spec_projector.polynomial_basis(data.spectrum.wavelength, self.config.polynomial_order)
+
+            n_temp = templates.n_components
+            n_poly = poly_comp.shape[0]
+
+            design_phot = phot_model_comp.T / data.photometry.error[:, None]
+            if n_poly > 0:
+                zeros_poly = np.zeros((design_phot.shape[0], n_poly), dtype=float)
+                design_phot_full = np.hstack([design_phot, zeros_poly])
+            else:
+                design_phot_full = design_phot
+            y_phot = data.photometry.flux / data.photometry.error
+
+            design_spec_temp = spec_model_comp.T / err_spec[:, None]
+            if n_poly > 0:
+                design_spec_poly = poly_comp.T / err_spec[:, None]
+                design_spec_full = np.hstack([design_spec_temp, design_spec_poly])
+            else:
+                design_spec_full = design_spec_temp
+            y_spec = data.spectrum.flux / err_spec
+
+            design_all = np.vstack([design_phot_full, np.sqrt(self.config.w_spec) * design_spec_full[valid]])
+            y_all = np.concatenate([y_phot, np.sqrt(self.config.w_spec) * y_spec[valid]])
+
+            coeff_all = self._solve_linear(design_all, y_all, n_temp=n_temp)
+            coeff_temp = coeff_all[:n_temp]
+            coeff_poly = coeff_all[n_temp:] if len(coeff_all) > n_temp else np.array([], dtype=float)
+
+            model_phot = design_phot_full @ coeff_all
+            if n_poly > 0:
+                model_spec = design_spec_full @ coeff_all
+            else:
+                model_spec = design_spec_temp @ coeff_all[:n_temp]
+
+            resid_phot = y_phot - model_phot
+            resid_spec = y_spec[valid] - model_spec[valid]
+
+            chi2_phot[i] = float(np.sum(resid_phot**2))
+            chi2_spec[i] = float(np.sum(resid_spec**2))
+            chi2_total[i] = chi2_phot[i] + self.config.w_spec * chi2_spec[i]
+
+            coeff_grid[i] = coeff_temp
+            if n_poly > 0:
+                nuisance_grid[i, :n_poly] = coeff_poly
+
+        ibest = int(np.argmin(chi2_total))
+        pz = self._chi2_to_pz(chi2_total)
+
+        return JointFitResult(
+            zbest=float(zgrid[ibest]),
+            zgrid=zgrid,
+            chi2_total=chi2_total,
+            chi2_phot=chi2_phot,
+            chi2_spec=chi2_spec,
+            coeffs=coeff_grid[ibest],
+            nuisance_coeffs=nuisance_grid[ibest],
+            template_names=tuple(templates.names),
+            pz=pz,
+        )
+
+    def _solve_linear(self, design: np.ndarray, y: np.ndarray, n_temp: int) -> np.ndarray:
+        if self.config.non_negative_templates:
+            try:
+                from scipy.optimize import lsq_linear
+
+                lower = np.full(design.shape[1], -np.inf)
+                lower[:n_temp] = 0.0
+                upper = np.full(design.shape[1], np.inf)
+                sol = lsq_linear(design, y, bounds=(lower, upper), method="trf")
+                return sol.x
+            except Exception:
+                coeff, *_ = np.linalg.lstsq(design, y, rcond=None)
+                coeff[:n_temp] = np.clip(coeff[:n_temp], 0.0, np.inf)
+                return coeff
+
+        coeff, *_ = np.linalg.lstsq(design, y, rcond=None)
+        return coeff
+
+    @staticmethod
+    def _chi2_to_pz(chi2: np.ndarray) -> np.ndarray:
+        dchi2 = chi2 - np.nanmin(chi2)
+        pz = np.exp(-0.5 * dchi2)
+        if len(pz) == 1:
+            norm = pz[0]
+        else:
+            norm = np.trapezoid(pz)
+        if norm > 0:
+            pz = pz / norm
+        return pz

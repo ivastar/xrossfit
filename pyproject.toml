@@ -12,6 +12,7 @@ classifiers = [
 requires-python = ">=3.9"
 dependencies = [
     "numpy>=1.20",
+    "scipy>=1.10",
 ]
 dynamic = ['version']
 
@@ -28,6 +29,9 @@ test = [
     "flake8-pyproject",
     "codecov",
     "pytest-cov",
+]
+joint = [
+    "astropy>=5.0",
 ]
 
 [project.urls]
