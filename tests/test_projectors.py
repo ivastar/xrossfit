@@ -43,9 +43,7 @@ def test_spectral_convolution_broadens_narrow_line_by_instrument_resolution():
     # Flux is conserved (area under curve roughly constant) while the peak drops
     # as the line is spread over more pixels by the broader instrumental LSF.
     assert model_broad.max() < model_sharp.max()
-    assert np.trapezoid(model_broad, wavelength_obs) == pytest.approx(
-        np.trapezoid(model_sharp, wavelength_obs), rel=0.05
-    )
+    assert np.trapezoid(model_broad, wavelength_obs) == pytest.approx(np.trapezoid(model_sharp, wavelength_obs), rel=0.05)
 
 
 @requires_eazy_data
@@ -64,9 +62,7 @@ def test_morphological_broadening_widens_extended_source_more_than_point_source(
     projector = SpectrumProjector(resolution_R=2000.0)
 
     model_point = projector.project(templates, z=0.0, wavelength_obs=wavelength_obs, morphological_sigma_pix=0.0)[0]
-    model_extended = projector.project(
-        templates, z=0.0, wavelength_obs=wavelength_obs, morphological_sigma_pix=5.0
-    )[0]
+    model_extended = projector.project(templates, z=0.0, wavelength_obs=wavelength_obs, morphological_sigma_pix=5.0)[0]
 
     def fwhm(y, x):
         half_max = y.max() / 2.0
@@ -92,9 +88,7 @@ def test_morphological_broadening_absent_by_default():
     projector = SpectrumProjector(resolution_R=2000.0)
 
     model_default = projector.project(templates, z=0.0, wavelength_obs=wavelength_obs)[0]
-    model_explicit_zero = projector.project(
-        templates, z=0.0, wavelength_obs=wavelength_obs, morphological_sigma_pix=0.0
-    )[0]
+    model_explicit_zero = projector.project(templates, z=0.0, wavelength_obs=wavelength_obs, morphological_sigma_pix=0.0)[0]
 
     np.testing.assert_allclose(model_default, model_explicit_zero)
 

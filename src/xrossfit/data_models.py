@@ -42,10 +42,10 @@ class PhotometryData:
 @dataclass(frozen=True)
 class SpectrumData:
     """1D spectrum with uncertainties and per-pixel validity mask.
-    
-    Spectra are in f_λ (flux per unit wavelength) in CGS units, consistent with 
+
+    Spectra are in f_λ (flux per unit wavelength) in CGS units, consistent with
     grizli and msaexp conventions. Typically 10^-16 or 10^-20 erg/s/cm²/Å.
-    
+
     Spectra are always from +1 spectral order (slitless grism assumption).
     Per-pixel validity masks support contamination, skylines, cosmic rays, etc.
     """

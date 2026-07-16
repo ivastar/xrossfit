@@ -21,9 +21,7 @@ def test_scale_recovers_injected_slope_with_two_bands():
     true_flam_fn = lambda w: 3e-17 - 5e-22 * (w - 15000.0)  # noqa: E731
     rng = np.random.default_rng(0)
     flux = true_flam_fn(wave) * 0.2 + rng.normal(0, 5e-19, wave.shape)  # under-calibrated by ~5x
-    spectrum = SpectrumData(
-        wavelength=wave, flux=flux, error=np.full_like(wave, 5e-19), mask=np.ones_like(wave, dtype=bool)
-    )
+    spectrum = SpectrumData(wavelength=wave, flux=flux, error=np.full_like(wave, 5e-19), mask=np.ones_like(wave, dtype=bool))
 
     phot_flux = _phot_flux_flam(true_flam_fn, filters.pivot_wavelengths)
     photometry = PhotometryData(flux=phot_flux, error=phot_flux * 0.02)
@@ -47,9 +45,7 @@ def test_scale_single_band_fallback_is_stable_not_wildly_extrapolated():
     true_flam_fn = lambda w: 2e-17 + 0.0 * w  # noqa: E731
     rng = np.random.default_rng(1)
     flux = true_flam_fn(wave) * 0.5 + rng.normal(0, 3e-19, wave.shape)  # under-calibrated by 2x
-    spectrum = SpectrumData(
-        wavelength=wave, flux=flux, error=np.full_like(wave, 3e-19), mask=np.ones_like(wave, dtype=bool)
-    )
+    spectrum = SpectrumData(wavelength=wave, flux=flux, error=np.full_like(wave, 3e-19), mask=np.ones_like(wave, dtype=bool))
 
     phot_flux = _phot_flux_flam(true_flam_fn, filters.pivot_wavelengths)
     photometry = PhotometryData(flux=phot_flux, error=phot_flux * 0.02)

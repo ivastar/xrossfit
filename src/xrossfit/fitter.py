@@ -81,9 +81,7 @@ class JointTemplateFitter:
         # Fractional systematic error floors (grizli's sys_err/min_err),
         # added in quadrature before the contamination-weight down-weighting
         # below, so a pixel's *combined* error/weight reflects both effects.
-        spec_err_floored = np.sqrt(
-            data.spectrum.error**2 + (data.spectrum.flux * self.config.spec_sys_err) ** 2
-        )
+        spec_err_floored = np.sqrt(data.spectrum.error**2 + (data.spectrum.flux * self.config.spec_sys_err) ** 2)
         phot_err = np.sqrt(data.photometry.error**2 + (data.photometry.flux * self.config.phot_min_err) ** 2)
 
         # contamination_weight is a quality weight (higher = more trustworthy,

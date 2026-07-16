@@ -9509,8 +9509,8 @@ packages:
   timestamp: 1766154256151
 - pypi: ./
   name: xrossfit
-  version: 0.1.dev8+ga6593c1f5.d20260716
-  sha256: f209464d8f1397ea1ec9d146070e57521d8a02d03c921582352f915e446f6cad
+  version: 0.1.dev10+gfe10393a6.d20260716
+  sha256: 029a5c1a251a9955230b14fb2825ce644b4a3e1f4b5f82f805bcae270f31f682
   requires_dist:
   - numpy>=1.20
   - scipy>=1.10

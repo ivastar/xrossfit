@@ -263,9 +263,7 @@ class SpectrumProjector:
 
         return model
 
-    def _project_eazy_component(
-        self, comp, z: float, wavelength_obs: np.ndarray, kernel: SpectralKernel
-    ) -> np.ndarray:
+    def _project_eazy_component(self, comp, z: float, wavelength_obs: np.ndarray, kernel: SpectralKernel) -> np.ndarray:
         templ = comp.eazy_template
         wobs_full = templ.wave * (1.0 + z)
 

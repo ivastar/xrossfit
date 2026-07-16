@@ -249,9 +249,7 @@ def test_joint_fitter_with_real_eazy_templates_and_euclid_filters():
     filters = FilterSet.from_names(["Euclid_NISP.Y", "Euclid_NISP.J", "Euclid_NISP.H"])
 
     assert templates.n_components == 12
-    assert filters.names == [
-        f.name for f in filters.filters
-    ]  # sanity: names resolved from the real FILTER.RES.latest
+    assert filters.names == [f.name for f in filters.filters]  # sanity: names resolved from the real FILTER.RES.latest
 
     z_true = 1.0
     coeff_true = np.zeros(templates.n_components)

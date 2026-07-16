@@ -159,12 +159,8 @@ def scale_spectrum_to_photometry(
     # narrow observed range diverges fast once evaluated far outside it,
     # which flat extrapolation avoids at the cost of some accuracy in the
     # uncovered part of a partially-covered filter.
-    filter_lo = min(
-        filt.wave[filt.throughput > 1.0e-3 * filt.throughput.max()].min() for filt in usable_filters
-    )
-    filter_hi = max(
-        filt.wave[filt.throughput > 1.0e-3 * filt.throughput.max()].max() for filt in usable_filters
-    )
+    filter_lo = min(filt.wave[filt.throughput > 1.0e-3 * filt.throughput.max()].min() for filt in usable_filters)
+    filter_hi = max(filt.wave[filt.throughput > 1.0e-3 * filt.throughput.max()].max() for filt in usable_filters)
     continuum_wave = np.linspace(min(wmin, filter_lo), max(wmax, filter_hi), 4000)
     continuum_flam = continuum(np.clip(continuum_wave, wmin, wmax))
     x = (continuum_wave - center) / norm_x
