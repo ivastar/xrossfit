@@ -39,6 +39,15 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
   width to a single NISP filter rather than much wider, as grizli assumes for
   JWST PRISM — extrapolates the continuum across each filter's full width
   instead of requiring near-total containment.
+- `JointFitConfig.spec_sys_err`/`phot_min_err` are fractional systematic error
+  floors added in quadrature to the spectral/photometric errors before
+  fitting, matching grizli's `MultiBeam(sys_err=...)`/`set_photometry(min_err=...)`.
+  Real per-pixel noise estimates are often formally too small (correlated or
+  rebinned pixels, template mismatch), which — left unguarded — makes the fit
+  overconfident: a statistical redshift uncertainty from chi2 curvature can
+  come out unrealistically tiny even though it's computed correctly, simply
+  because the input errors were too small to begin with. Both default to 0
+  (no floor, matching prior behavior); grizli's own photometry default is 0.02.
 
 ## Installation
 
@@ -86,6 +95,12 @@ from xrossfit import JointFitConfig, JointTemplateFitter
 
 config = JointFitConfig(zgrid=..., resolution_R=450.0)  # override for your grism/band
 fitter = JointTemplateFitter(config)
+```
+
+To guard against overconfident fits from formally-too-small input errors (both default to 0/off — grizli's own photometry default is 0.02; there's no equivalent standard default for the spectral floor, and neither has been calibrated against real Euclid data here, so pick values informed by your own residuals rather than copying an example number):
+
+```python
+config = JointFitConfig(zgrid=..., spec_sys_err=..., phot_min_err=...)
 ```
 
 To calibrate a spectrum's flux scale onto photometry before fitting:

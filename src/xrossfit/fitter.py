@@ -17,6 +17,18 @@ class JointFitConfig:
     Euclid's NISP red grism (nominal R~380-450, degrading to ~250 at the band
     edges, and slitless resolution also depends on source morphology) —
     override it with the real value for the grism/wavelength range in use.
+
+    ``spec_sys_err``/``phot_min_err`` are fractional systematic error floors
+    added in quadrature to the spectral/photometric errors before fitting
+    (``err_eff = sqrt(err**2 + (flux*floor)**2)``), matching grizli's
+    ``MultiBeam(sys_err=...)``/``set_photometry(min_err=...)``. Real per-pixel
+    noise estimates are often formally too small (correlated/rebinned
+    pixels, template mismatch), which — left unguarded — makes the fit
+    overconfident: statistical redshift uncertainties (e.g. from chi2
+    curvature) can come out unrealistically tiny even though they're
+    computed correctly, because the input errors were too small to begin
+    with. Default 0 (no floor) for backward compatibility; grizli's own
+    default for photometry is 0.02.
     """
 
     zgrid: np.ndarray
@@ -25,6 +37,8 @@ class JointFitConfig:
     non_negative_templates: bool = True
     resolution_R: float = 450.0
     velocity_fwhm: float = 100.0
+    spec_sys_err: float = 0.0
+    phot_min_err: float = 0.0
 
 
 class JointTemplateFitter:
@@ -42,6 +56,8 @@ class JointTemplateFitter:
             non_negative_templates=bool(config.non_negative_templates),
             resolution_R=float(config.resolution_R),
             velocity_fwhm=float(config.velocity_fwhm),
+            spec_sys_err=float(config.spec_sys_err),
+            phot_min_err=float(config.phot_min_err),
         )
         self.phot_projector = PhotometryProjector()
         self.spec_projector = SpectrumProjector(
@@ -61,13 +77,22 @@ class JointTemplateFitter:
         nuisance_grid = np.zeros((len(zgrid), self.config.polynomial_order + 1), dtype=float)
 
         valid = data.spectrum.mask
+
+        # Fractional systematic error floors (grizli's sys_err/min_err),
+        # added in quadrature before the contamination-weight down-weighting
+        # below, so a pixel's *combined* error/weight reflects both effects.
+        spec_err_floored = np.sqrt(
+            data.spectrum.error**2 + (data.spectrum.flux * self.config.spec_sys_err) ** 2
+        )
+        phot_err = np.sqrt(data.photometry.error**2 + (data.photometry.flux * self.config.phot_min_err) ** 2)
+
         # contamination_weight is a quality weight (higher = more trustworthy,
         # e.g. Euclid's QUALITY column), so it must divide into the error
         # (inflating it for low-quality pixels, down-weighting them) rather
         # than multiply (which would shrink the error toward zero for a
         # near-zero-quality pixel, giving it a near-infinite weight instead
         # and numerically destroying the fit — exactly backwards).
-        err_spec = data.spectrum.error / np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-6))
+        err_spec = spec_err_floored / np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-6))
 
         # The Gaussian LSF kernel depends only on the (fixed) observed
         # wavelength grid, resolution, and morphological term — not on
@@ -88,13 +113,13 @@ class JointTemplateFitter:
             n_temp = templates.n_components
             n_poly = poly_comp.shape[0]
 
-            design_phot = phot_model_comp.T / data.photometry.error[:, None]
+            design_phot = phot_model_comp.T / phot_err[:, None]
             if n_poly > 0:
                 zeros_poly = np.zeros((design_phot.shape[0], n_poly), dtype=float)
                 design_phot_full = np.hstack([design_phot, zeros_poly])
             else:
                 design_phot_full = design_phot
-            y_phot = data.photometry.flux / data.photometry.error
+            y_phot = data.photometry.flux / phot_err
 
             design_spec_temp = spec_model_comp.T / err_spec[:, None]
             if n_poly > 0:

@@ -164,6 +164,48 @@ def test_low_contamination_weight_downweights_a_pixel_not_upweights_it():
     assert result.coeffs[0] == pytest.approx(true_coeff, rel=0.1)
 
 
+def test_error_floors_reduce_overconfident_chi2_curvature():
+    # spec_sys_err/phot_min_err are fractional systematic error floors
+    # (grizli's sys_err/min_err). With unrealistically tiny input errors,
+    # chi2(z) curvature (and thus the implied statistical redshift
+    # uncertainty) should be much less extreme once the floor dominates.
+    templates = TemplateLibrary.from_list(
+        [TemplateComponent(name="flat", wave_rest=np.array([4000.0, 5000.0, 6000.0]), flux_rest=np.array([1.0, 1.0, 1.0]))]
+    )
+    filters = FilterSet.from_pivot_wavelengths([8000.0])
+    spec_wave = np.linspace(7000.0, 9000.0, 50)
+
+    cfg0 = JointFitConfig(zgrid=np.array([1.0]), polynomial_order=0)
+    fitter0 = JointTemplateFitter(cfg0)
+    scomp = fitter0.spec_projector.project(templates, 1.0, spec_wave)
+    pcomp = fitter0.phot_projector.project(templates, 1.0, filters)
+
+    true_coeff = 2.0
+    data = JointFitInput(
+        photometry=PhotometryData(flux=true_coeff * pcomp[0], error=np.array([0.001])),
+        spectrum=SpectrumData(
+            wavelength=spec_wave,
+            flux=true_coeff * scomp[0],
+            error=np.full_like(spec_wave, 0.001),
+            mask=np.ones_like(spec_wave, dtype=bool),
+        ),
+    )
+
+    zgrid = np.linspace(0.9, 1.1, 101)
+    result_no_floor = JointTemplateFitter(JointFitConfig(zgrid=zgrid, polynomial_order=0)).fit(
+        data=data, templates=templates, filters=filters
+    )
+    result_with_floor = JointTemplateFitter(
+        JointFitConfig(zgrid=zgrid, polynomial_order=0, spec_sys_err=0.05, phot_min_err=0.05)
+    ).fit(data=data, templates=templates, filters=filters)
+
+    assert result_with_floor.chi2_total.max() < result_no_floor.chi2_total.max()
+    # zbest recovery should be roughly unaffected by the floor (same true
+    # model) even though the now-flatter minimum makes exact-grid-step
+    # precision less meaningful.
+    assert result_with_floor.zbest == pytest.approx(1.0, abs=0.01)
+
+
 def test_grizli_like_output_keys():
     templates = TemplateLibrary.from_list(
         [
