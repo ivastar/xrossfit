@@ -22,6 +22,7 @@ docs = [
     "sphinx",
     "sphinx-automodapi",
     "numpydoc",
+    "furo",
 ]
 test = [
     "pytest",
