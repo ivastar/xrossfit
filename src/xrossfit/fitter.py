@@ -69,11 +69,20 @@ class JointTemplateFitter:
         # and numerically destroying the fit — exactly backwards).
         err_spec = data.spectrum.error / np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-6))
 
+        # The Gaussian LSF kernel depends only on the (fixed) observed
+        # wavelength grid, resolution, and morphological term — not on
+        # redshift or template — so it's built once here rather than inside
+        # the redshift loop below (previously the dominant cost of a fit).
+        spec_kernel = self.spec_projector.build_kernel(
+            data.spectrum.wavelength, morphological_sigma_pix=data.spectrum.morphological_sigma_pix
+        )
+        # Same rationale for photometry: each filter's integration weights
+        # are fixed regardless of redshift or template.
+        phot_kernel = self.phot_projector.build_kernel(filters)
+
         for i, z in enumerate(zgrid):
-            phot_model_comp = self.phot_projector.project(templates, z, filters)
-            spec_model_comp = self.spec_projector.project(
-                templates, z, data.spectrum.wavelength, morphological_sigma_pix=data.spectrum.morphological_sigma_pix
-            )
+            phot_model_comp = self.phot_projector.project(templates, z, filters, kernel=phot_kernel)
+            spec_model_comp = self.spec_projector.project(templates, z, data.spectrum.wavelength, kernel=spec_kernel)
             poly_comp = self.spec_projector.polynomial_basis(data.spectrum.wavelength, self.config.polynomial_order)
 
             n_temp = templates.n_components
