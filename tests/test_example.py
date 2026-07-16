@@ -32,8 +32,9 @@ def test_spectrum_rejects_negative_morphological_sigma():
 
 
 def test_spectrum_from_euclid_fits_mask_convention():
-    # MASK follows Euclid's MSK_FLAG_* bitmask: 0 = MSK_FLAG_GOOD (no flags
-    # set), any nonzero bit flags a problem. VAR<=0 is separately unusable.
+    # MASK follows Euclid's MSK_FLAG_* bitmask: 0 = MSK_FLAG_GOOD. Only
+    # MSK_FLAG_NOT_USE (bit 1) or VAR<=0 excludes a pixel; every other flag
+    # bit (e.g. ABS_FLUX=64) is a soft issue that only down-weights it.
     table = Table(
         {
             "WAVELENGTH": [10000.0, 10010.0, 10020.0, 10030.0],
@@ -47,10 +48,12 @@ def test_spectrum_from_euclid_fits_mask_convention():
 
     spectrum = spectrum_from_euclid_fits(table)
 
-    np.testing.assert_array_equal(spectrum.mask, [True, False, False, False])
+    np.testing.assert_array_equal(spectrum.mask, [True, False, False, True])
     assert np.isfinite(spectrum.error[0])
     assert spectrum.error[0] == pytest.approx(np.sqrt(0.01))
     assert np.isinf(spectrum.error[2])  # VAR<=0 pixel gets error=inf, not error=0
+    assert spectrum.contamination_weight[0] == pytest.approx(0.9)  # MSK_FLAG_GOOD: unpenalized
+    assert spectrum.contamination_weight[3] == pytest.approx(0.5 * 0.5)  # ABS_FLUX: soft penalty applied
 
 
 def test_spectrum_from_euclid_fits_applies_fscale():
@@ -120,6 +123,45 @@ def test_joint_fitter_recovers_zbest():
     assert result.zbest == pytest.approx(z_true)
     assert result.coeffs.shape[0] == templates.n_components
     assert np.all(result.coeffs >= 0)
+
+
+def test_low_contamination_weight_downweights_a_pixel_not_upweights_it():
+    # contamination_weight is a quality weight (higher = more trustworthy).
+    # A near-zero-weight outlier pixel must be down-weighted (effectively
+    # ignored), not given near-infinite influence over the fit.
+    templates = TemplateLibrary.from_list(
+        [TemplateComponent(name="flat", wave_rest=np.array([4000.0, 5000.0, 6000.0]), flux_rest=np.array([1.0, 1.0, 1.0]))]
+    )
+    filters = FilterSet.from_pivot_wavelengths([8000.0])
+    spec_wave = np.linspace(7000.0, 9000.0, 50)
+
+    cfg = JointFitConfig(zgrid=np.array([1.0]), polynomial_order=0)
+    fitter = JointTemplateFitter(cfg)
+    scomp = fitter.spec_projector.project(templates, 1.0, spec_wave)
+    pcomp = fitter.phot_projector.project(templates, 1.0, filters)
+
+    true_coeff = 2.0
+    spec_flux = true_coeff * scomp[0]
+    contamination_weight = np.ones_like(spec_wave)
+
+    outlier_idx = 25
+    spec_flux[outlier_idx] = 1000.0
+    contamination_weight[outlier_idx] = 1e-8
+
+    data = JointFitInput(
+        photometry=PhotometryData(flux=true_coeff * pcomp[0], error=np.array([0.01])),
+        spectrum=SpectrumData(
+            wavelength=spec_wave,
+            flux=spec_flux,
+            error=np.full_like(spec_wave, 0.05),
+            mask=np.ones_like(spec_wave, dtype=bool),
+            contamination_weight=contamination_weight,
+        ),
+    )
+
+    result = fitter.fit(data=data, templates=templates, filters=filters)
+
+    assert result.coeffs[0] == pytest.approx(true_coeff, rel=0.1)
 
 
 def test_grizli_like_output_keys():

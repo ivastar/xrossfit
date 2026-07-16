@@ -4,11 +4,18 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
 
 ## Features
 
-- Validated input models for photometry and 1D spectra.
+- Validated input models for photometry and 1D spectra, both in CGS f_lambda
+  (erg/s/cm2/Angstrom) — the same convention grizli's `GroupFitter.set_photometry`
+  uses. A shared template coefficient in the joint fit only means one consistent
+  physical amplitude if both channels are on the same physical flux convention;
+  real catalog photometry (typically f_nu, e.g. Jy/microJy) must be converted
+  before constructing `PhotometryData` (e.g. via `astropy.units.spectral_density`
+  at each filter's pivot wavelength — see `scale_spectrum_to_photometry` for a
+  worked example).
 - Redshift-grid joint fitter with weighted photometry + spectrum objective.
 - Template basis loaded from eazy-py's basis sets (e.g. `fsps_full/tweak_fsps_QSF_12_v3`),
-  with photometry projected through real filter transmission curves (`eazy.filters`)
-  rather than reinvented filter/template machinery.
+  with photometry projected through real filter transmission curves (`eazy.filters`,
+  requesting f_lambda) rather than reinvented filter/template machinery.
 - Spectral templates convolved to instrument resolution (Gaussian LSF set by
   `JointFitConfig.resolution_R`/`velocity_fwhm`) before resampling onto the
   observed grid, following the pattern in msaexp's `smooth_template_disp` —
@@ -93,7 +100,13 @@ calibrated_spectrum = result.spectrum  # use this in JointFitInput instead of th
 See [`docs/notebooks/forward_model_templates.ipynb`](docs/notebooks/forward_model_templates.ipynb)
 for a worked, executed example of forward-modeling eazy templates through
 Euclid photometry and a resolution-convolved spectrum using the real
-`PhotometryProjector`/`SpectrumProjector` code paths.
+`PhotometryProjector`/`SpectrumProjector` code paths, and
+[`docs/notebooks/validate_simulated_source.ipynb`](docs/notebooks/validate_simulated_source.ipynb)
+for an end-to-end validation — a simulated source built from real templates
+and filters, with an injected phot/spec calibration offset, noise, and
+masked pixels, recovered via the full production pipeline (redshift,
+template coefficients, and calibration scale). The same scenario runs as an
+automated regression test in `tests/test_integration.py`.
 
 ## Development
 

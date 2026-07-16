@@ -5,8 +5,18 @@ import numpy as np
 
 @dataclass(frozen=True)
 class PhotometryData:
-    """Photometric fluxes in Jy with uncertainties.
-    
+    """Photometric fluxes with uncertainties, in CGS f_lambda (erg/s/cm2/Angstrom).
+
+    Same convention as `SpectrumData.flux`, and matching grizli's own
+    ``GroupFitter.set_photometry`` ("Flux densities and uncertainties in
+    f-lambda cgs units"): `PhotometryProjector` integrates templates through
+    filters in f_lambda specifically so a shared template coefficient means
+    the same physical amplitude in both the photometric and spectroscopic
+    rows of the joint fit. Real catalog photometry (typically f_nu, e.g.
+    Jy/microJy) must be converted before constructing this — e.g. via
+    ``astropy.units.spectral_density`` at each filter's pivot wavelength
+    (see `scale_spectrum_to_photometry` for a worked example).
+
     Filter definitions (names, wavelengths, transmission curves) are managed
     externally in eazy-py and passed separately to the fitter.
     """
@@ -94,7 +104,7 @@ class JointFitInput:
     spectrum: SpectrumData
 
 
-def spectrum_from_euclid_fits(table):
+def spectrum_from_euclid_fits(table, soft_flag_weight_penalty: float = 0.5):
     """Convert an Euclid SIR 1D combined-spectrum FITS table to SpectrumData.
 
     Expects a table with columns: WAVELENGTH, SIGNAL, MASK, QUALITY, VAR, NDITH
@@ -105,6 +115,12 @@ def spectrum_from_euclid_fits(table):
     ----------
     table : astropy.table.Table
         FITS table with spectral data.
+    soft_flag_weight_penalty : float
+        Multiplier applied to ``contamination_weight`` (on top of
+        ``QUALITY``) for pixels with any Euclid ``MSK_FLAG_*`` bit set other
+        than ``MSK_FLAG_NOT_USE`` — down-weighting rather than excluding
+        them. Since the fitter divides error by ``sqrt(contamination_weight)``,
+        the default ``0.5`` inflates their effective error by ``sqrt(2)``.
 
     Returns
     -------
@@ -114,14 +130,15 @@ def spectrum_from_euclid_fits(table):
         CGS units (erg/s/cm2/Angstrom) — not left in the file's scaled
         convention, since ``FSCALE`` isn't guaranteed to be the same for
         every SIR product. ``MASK`` is Euclid's bitmask (``MSK_FLAG_GOOD =
-        0``; any nonzero bit — ``MSK_FLAG_NOT_USE=1``, ``LOW_SNR=2``,
-        ``EXT_PRB=4``, ``HIGH=8``, ``LOW=16``, ``REL_FLUX=32``,
-        ``ABS_FLUX=64`` — flags a problem), so a pixel is valid only when
-        ``MASK == 0`` *and* ``VAR > 0``. Pixels with ``VAR <= 0`` get
-        ``error = inf`` (satisfying ``SpectrumData``'s ``error > 0``
-        requirement while carrying zero weight) and are masked out, since
-        their variance can't be used directly. ``QUALITY`` becomes
-        ``contamination_weight``.
+        0``; bits are ``MSK_FLAG_NOT_USE=1``, ``LOW_SNR=2``, ``EXT_PRB=4``,
+        ``HIGH=8``, ``LOW=16``, ``REL_FLUX=32``, ``ABS_FLUX=64``). Only
+        ``MSK_FLAG_NOT_USE`` (or ``VAR <= 0``) excludes a pixel entirely
+        (``mask=False``); every other flag bit is treated as a soft quality
+        issue and only reduces ``contamination_weight``, since excluding a
+        pixel outright for e.g. a borderline absolute-flux-calibration flag
+        would throw away otherwise-usable spectral information. Pixels with
+        ``VAR <= 0`` get ``error = inf`` (satisfying ``SpectrumData``'s
+        ``error > 0`` requirement while carrying zero weight).
     """
     fscale = float(table.meta.get("FSCALE", 1.0))
 
@@ -130,14 +147,19 @@ def spectrum_from_euclid_fits(table):
     var = np.asarray(table["VAR"], dtype=float) * fscale**2
     var_valid = var > 0
     error = np.where(var_valid, np.sqrt(np.where(var_valid, var, 1.0)), np.inf)
+
     mask_raw = np.asarray(table["MASK"], dtype=int)
-    mask = (mask_raw == 0) & var_valid  # MSK_FLAG_GOOD (no bits set) and usable variance
+    not_use = (mask_raw & 1) != 0  # MSK_FLAG_NOT_USE
+    other_flags_set = (mask_raw & ~1) != 0  # any bit other than MSK_FLAG_NOT_USE
+    mask = (~not_use) & var_valid
+
     quality = np.asarray(table["QUALITY"], dtype=float)
+    contamination_weight = np.where(other_flags_set, quality * soft_flag_weight_penalty, quality)
 
     return SpectrumData(
         wavelength=wavelength,
         flux=flux,
         error=error,
         mask=mask,
-        contamination_weight=quality,
+        contamination_weight=contamination_weight,
     )

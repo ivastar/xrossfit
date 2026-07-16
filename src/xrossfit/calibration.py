@@ -43,7 +43,7 @@ def scale_spectrum_to_photometry(
     scale_poly_order: int = 1,
     continuum_poly_order: int = 3,
     min_filter_coverage: float = 0.3,
-    flux_unit: u.Unit = u.uJy,
+    flux_unit: u.Unit = u.erg / u.s / u.cm**2 / u.AA,
     min_valid_pixels: int = 100,
 ) -> SpectrumScaleResult:
     """Rescale a spectrum's flux calibration onto photometry.
@@ -78,7 +78,8 @@ def scale_spectrum_to_photometry(
         Spectrum to rescale.
     photometry : PhotometryData
         Photometric fluxes/errors, one per filter in ``filters``, in
-        ``flux_unit`` (f_nu).
+        ``flux_unit`` (f_lambda by default, matching `PhotometryData`'s
+        CGS f_lambda convention).
     filters : FilterSet
         Filters corresponding to ``photometry``, in the same order.
     scale_poly_order : int
@@ -95,12 +96,11 @@ def scale_spectrum_to_photometry(
         filter meets this, falls back to the single best-covered filter
         (constant scale only).
     flux_unit : astropy.units.Unit
-        f_nu unit ``photometry.flux``/``.error`` are expressed in (default
-        microjansky, matching Euclid catalog conventions).
-        `eazy.templates.Template.integrate_filter` on its own returns f_nu
-        in CGS (erg/s/cm2/Hz), not this unit, so that's explicitly converted
-        (a plain f_nu-to-f_nu unit conversion) before comparing to
-        photometry, rather than assuming the two happen to match.
+        Unit ``photometry.flux``/``.error`` are expressed in (default CGS
+        f_lambda, erg/s/cm2/Angstrom, matching `PhotometryData`'s
+        convention). Converted explicitly via `astropy.units` rather than
+        assumed to already match, in case callers pass photometry in some
+        other f_lambda-equivalent unit.
     min_valid_pixels : int
         Minimum number of valid (``spectrum.mask``) pixels required to trust
         a continuum fit at all. Below this, abandon rather than let a
@@ -173,9 +173,9 @@ def scale_spectrum_to_photometry(
     for k in range(order + 1):
         basis_flam = (x**k) * continuum_flam
         basis_template = Template(arrays=(continuum_wave, basis_flam), name=f"scale_basis_{k}")
-        basis_fnu_cgs = basis_template.integrate_filter(usable_filters, flam=False, z=0.0)
-        basis_fnu_cgs = basis_fnu_cgs * (u.erg / u.s / u.cm**2 / u.Hz)
-        design[:, k] = basis_fnu_cgs.to(flux_unit).value
+        basis_flam_cgs = basis_template.integrate_filter(usable_filters, flam=True, z=0.0)
+        basis_flam_cgs = basis_flam_cgs * (u.erg / u.s / u.cm**2 / u.AA)
+        design[:, k] = basis_flam_cgs.to(flux_unit).value
 
     weighted_design = design / phot_err[:, None]
     weighted_data = phot_flux / phot_err

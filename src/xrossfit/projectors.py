@@ -14,10 +14,19 @@ class PhotometryProjector:
     """Project rest-frame templates to observed-frame photometry points.
 
     Components carrying an ``eazy_template`` are integrated through the
-    actual filter transmission curves via `eazy.templates.Template.integrate_filter`
-    (fnu, matching the Jy convention of `PhotometryData`). Components without
-    one (ad hoc/synthetic templates) fall back to interpolating the redshifted
-    template onto each filter's pivot wavelength.
+    actual filter transmission curves via `eazy.templates.Template.integrate_filter`,
+    requesting f_lambda (``flam=True``) rather than eazy's f_nu default, so
+    the result is in the same CGS f_lambda convention as `SpectrumProjector`
+    (matching `PhotometryData`). f_nu and f_lambda differ by a factor of
+    order lambda^2/c (~1e8-1e9 at NIR wavelengths) — with f_nu, the same
+    shared template coefficient used for both photometry and spectrum rows
+    in the joint linear system would not represent one consistent physical
+    amplitude, even though eazy's own arbitrary internal template
+    normalization (nominally solLum/Angstrom, but not actually applied by
+    ``flux_flam``/``flux_fnu``) is fine on its own — coefficients are
+    designed to absorb that. Components without an eazy template fall back
+    to interpolating the redshifted template onto each filter's pivot
+    wavelength (already f_lambda, no conversion needed).
     """
 
     def project(self, templates: TemplateLibrary, z: float, filters: FilterSet) -> np.ndarray:
@@ -26,7 +35,7 @@ class PhotometryProjector:
 
         for i, comp in enumerate(templates.components):
             if comp.eazy_template is not None:
-                model[i] = comp.eazy_template.integrate_filter(list(filters.filters), flam=False, z=z)
+                model[i] = comp.eazy_template.integrate_filter(list(filters.filters), flam=True, z=z)
             else:
                 obs_wave = comp.wave_rest * (1.0 + z)
                 model[i] = np.interp(pivot, obs_wave, comp.flux_rest, left=0.0, right=0.0)

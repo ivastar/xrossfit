@@ -61,7 +61,13 @@ class JointTemplateFitter:
         nuisance_grid = np.zeros((len(zgrid), self.config.polynomial_order + 1), dtype=float)
 
         valid = data.spectrum.mask
-        err_spec = data.spectrum.error * np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-12))
+        # contamination_weight is a quality weight (higher = more trustworthy,
+        # e.g. Euclid's QUALITY column), so it must divide into the error
+        # (inflating it for low-quality pixels, down-weighting them) rather
+        # than multiply (which would shrink the error toward zero for a
+        # near-zero-quality pixel, giving it a near-infinite weight instead
+        # and numerically destroying the fit — exactly backwards).
+        err_spec = data.spectrum.error / np.sqrt(np.maximum(data.spectrum.contamination_weight, 1e-6))
 
         for i, z in enumerate(zgrid):
             phot_model_comp = self.phot_projector.project(templates, z, filters)
