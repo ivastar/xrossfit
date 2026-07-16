@@ -1,4 +1,4 @@
-# xrossfit
+<img width="518" height="213" alt="Screenshot 2026-07-16 at 13 42 07" src="https://github.com/user-attachments/assets/daccc716-9289-4126-9961-e3b9ce1d3ee0" />
 
 Python tools for jointly fitting photometry and spectroscopy for astronomical sources.
 
