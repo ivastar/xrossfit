@@ -13,6 +13,12 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
   at each filter's pivot wavelength — see `scale_spectrum_to_photometry` for a
   worked example).
 - Redshift-grid joint fitter with weighted photometry + spectrum objective.
+- With the default `non_negative_templates=True`, the fitter projects out
+  the signed spectral polynomial using QR, scales the template columns
+  and solves for non-negative amplitudes with SciPy NNLS. It then recovers
+  the polynomial coefficients. A full bounded least-squares solve handles
+  rank-deficient polynomials and NNLS convergence failures.
+  Setting `non_negative_templates=False` keeps ordinary least squares.
 - Template basis loaded from eazy-py's basis sets (e.g. `fsps_full/tweak_fsps_QSF_12_v3`),
   with photometry projected through real filter transmission curves (`eazy.filters`,
   requesting f_lambda) rather than reinvented filter/template machinery.

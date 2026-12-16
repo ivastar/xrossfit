@@ -8,7 +8,8 @@ All notable changes to this project will be documented in this file.
 - New features in development
 
 ### Changed
-- Updates to existing functionality
+- Accelerate joint template fitting with a scaled non-negative least-squares solve.
+  The spectral polynomial retains signed coefficients, including in the bounded fallback.
 
 ### Deprecated
 - Features planned for removal

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.optimize import lsq_linear, nnls
 
 from .data_models import JointFitInput
 from .filters import FilterSet
@@ -167,22 +168,40 @@ class JointTemplateFitter:
         )
 
     def _solve_linear(self, design: np.ndarray, y: np.ndarray, n_temp: int) -> np.ndarray:
-        if self.config.non_negative_templates:
-            try:
-                from scipy.optimize import lsq_linear
+        """Fit the weighted data with non-negative templates and a signed polynomial."""
+        if not self.config.non_negative_templates or n_temp == 0:
+            return np.linalg.lstsq(design, y, rcond=None)[0]
 
-                lower = np.full(design.shape[1], -np.inf)
-                lower[:n_temp] = 0.0
-                upper = np.full(design.shape[1], np.inf)
-                sol = lsq_linear(design, y, bounds=(lower, upper), method="trf")
-                return sol.x
-            except Exception:
-                coeff, *_ = np.linalg.lstsq(design, y, rcond=None)
-                coeff[:n_temp] = np.clip(coeff[:n_temp], 0.0, np.inf)
-                return coeff
+        templates = design[:, :n_temp]
+        poly = design[:, n_temp:]
+        projected, target = templates, y
+        if poly.shape[1]:
+            # For any template amplitudes the best polynomial absorbs the
+            # residual along Q. Only its orthogonal complement enters NNLS.
+            q, r = np.linalg.qr(poly, mode="reduced")
+            if np.linalg.matrix_rank(r) < poly.shape[1]:
+                # Masking or zero spectral weight can remove a polynomial mode.
+                return _solve_bvls(design, y, n_temp)
+            projected = templates - q @ (q.T @ templates)
+            target = y - q @ (q.T @ y)
 
-        coeff, *_ = np.linalg.lstsq(design, y, rcond=None)
-        return coeff
+        # Column scaling keeps the solve independent of template flux units.
+        # Avoid amplifying projection roundoff for a purely polynomial template.
+        norms = np.linalg.norm(projected, axis=0)
+        if poly.shape[1]:
+            tol = np.finfo(projected.dtype).eps * max(poly.shape)
+            if np.any((norms > 0) & (norms <= tol * np.linalg.norm(templates, axis=0))):
+                return _solve_bvls(design, y, n_temp)
+        norms[norms == 0] = 1
+        try:
+            coeff, _ = nnls(projected / norms, target, maxiter=10 * n_temp)
+        except (RuntimeError, np.linalg.LinAlgError):
+            return _solve_bvls(design, y, n_temp)
+        coeff /= norms
+        if not poly.shape[1]:
+            return coeff
+        nuisance = np.linalg.solve(r, q.T @ (y - templates @ coeff))
+        return np.concatenate((coeff, nuisance))
 
     @staticmethod
     def _chi2_to_pz(chi2: np.ndarray) -> np.ndarray:
@@ -195,3 +214,15 @@ class JointTemplateFitter:
         if norm > 0:
             pz = pz / norm
         return pz
+
+
+def _solve_bvls(design: np.ndarray, y: np.ndarray, n_temp: int) -> np.ndarray:
+    """Solve the full system with the same bounds if the reduced solve is unavailable."""
+    norms = np.linalg.norm(design, axis=0)
+    norms[norms == 0] = 1
+    lower = np.full(design.shape[1], -np.inf)
+    lower[:n_temp] = 0.0
+    result = lsq_linear(design / norms, y, bounds=(lower, np.inf), method="bvls", tol=1e-12)
+    if not result.success:
+        raise RuntimeError(f"Bounded template fit failed: {result.message}")
+    return result.x / norms
