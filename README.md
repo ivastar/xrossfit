@@ -57,18 +57,18 @@ Python tools for jointly fitting photometry and spectroscopy for astronomical so
 
 ## Installation
 
-This project uses [Pixi](https://pixi.sh) for a reproducible environment; install
-Pixi first, then:
+Install from PyPI:
 
 ```bash
-pixi install
+pip install xrossfit
 ```
 
 Real eazy-py template and filter data (including the Euclid VIS/Y/J/H filters)
-is not bundled with the package and must be fetched once:
+is not bundled with the package and must be fetched once. This needs `git`, and
+clones the eazy-photoz repository into the eazy-py installation:
 
 ```bash
-pixi run fetch-eazy-data
+python -c "import eazy; eazy.fetch_eazy_photoz()"
 ```
 
 ## Quick Start
@@ -118,11 +118,11 @@ result = scale_spectrum_to_photometry(spectrum, photometry, filters)
 calibrated_spectrum = result.spectrum  # use this in JointFitInput instead of the raw spectrum
 ```
 
-See [`docs/notebooks/forward_model_templates.ipynb`](docs/notebooks/forward_model_templates.ipynb)
+See [`docs/notebooks/forward_model_templates.ipynb`](https://github.com/ivastar/xrossfit/blob/main/docs/notebooks/forward_model_templates.ipynb)
 for a worked, executed example of forward-modeling eazy templates through
 Euclid photometry and a resolution-convolved spectrum using the real
 `PhotometryProjector`/`SpectrumProjector` code paths, and
-[`docs/notebooks/validate_simulated_source.ipynb`](docs/notebooks/validate_simulated_source.ipynb)
+[`docs/notebooks/validate_simulated_source.ipynb`](https://github.com/ivastar/xrossfit/blob/main/docs/notebooks/validate_simulated_source.ipynb)
 for an end-to-end validation — a simulated source built from real templates
 and filters, with an injected phot/spec calibration offset, noise, and
 masked pixels, recovered via the full production pipeline (redshift,
@@ -130,6 +130,14 @@ template coefficients, and calibration scale). The same scenario runs as an
 automated regression test in `tests/test_integration.py`.
 
 ## Development
+
+This project uses [Pixi](https://pixi.sh) for a reproducible environment; install
+Pixi first, then from a clone of the repository:
+
+```bash
+pixi install
+pixi run fetch-eazy-data
+```
 
 Run tests:
 

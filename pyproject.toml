@@ -3,13 +3,13 @@ name = "xrossfit"
 authors = [{name = "Xrossfit Maintainers"}]
 description = "Joint fitting utilities for photometry and spectroscopy of astronomical sources."
 readme = "README.md"
-license = { file = 'LICENSE' }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: BSD License",
     "Operating System :: OS Independent",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.20",
     "scipy>=1.10",
@@ -41,7 +41,7 @@ test = [
 
 [build-system]
 requires = [
-    "setuptools>=60",
+    "setuptools>=77",
     "setuptools_scm>=8.0",
     "wheel",
 ]
